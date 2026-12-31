@@ -67,8 +67,13 @@ Existing completed lessons keep their status.
 a unit. Earlier units remain eligible. Reviews include nine word prompts and
 three full translations. All twelve prompts are distinct. Retries reuse their original slot.
 
-Each unit ends with a check using one full translation per lesson objective.
-Complete the regular lessons and reviews to unlock it. Scores reflect first
+An unlocked unit offers an early check with two distinct typed translations
+per lesson and no hints. Passing requires 90% correct on the first attempt
+and at least one correct answer per lesson. Passing credits the unit’s lessons
+and reviews and makes their vocabulary available for cumulative practice.
+
+After all lessons and reviews, the regular check uses one full translation
+per lesson objective. Scores reflect first
 attempts. Correct missed answers to finish. Completion unlocks the next
 published unit without a minimum score.
 

@@ -168,14 +168,15 @@ function renderCourse(path,completed){
   const label=step.assessment?'Assessment':step.end?'Review':`Lesson ${String(step.number).padStart(2,'0')}`
   const result=state.mastery[unit.id]
   const description=step.assessment
-   ? (step.locked?'Finish all lessons and reviews':result?`Last score · ${result.score}/${result.total} on the first try`:`${step.size} questions · One per lesson`)
+   ? (step.locked?'Pass the previous unit check':step.challenge?
+      `${challengeMinimum(unit)}/${step.size*2} to ${units[unit.number]?'skip to the next unit':'complete this unit'}`:result?`Last score · ${result.score}/${result.total} on the first try`:`${step.size} questions · One per lesson`)
    :step.end?`${reviewSize} questions · ${unit.number===1?'Lessons 1–'+step.number:'Mixed units'}`
    :step.locked?step.unlock:part===3?'All 3 parts complete':`Part ${part+1} of 3 · ${partNames[part]}`
   const action=step.assessment?`startMastery(${unit.number-1})`:step.end?`startReview(${step.end})`:`start(${step.index})`
-  const button=step.locked?'Locked':completed.has(step.id)?'✓ Review':part?'Continue':current?'Start':'Try'
+  const button=step.locked?'Locked':step.challenge?(units[unit.number]?'Try to skip':'Try'):completed.has(step.id)?'✓ Review':part?'Continue':current?'Start':'Try'
   return `<section class="row ${current?'current':''}"><div class="tile" style="background:${step.color}">${step.emoji}</div>
    <div><small>${label}</small><h3>${step.name}</h3><p>${description}</p></div>
-   <button class="${current?'primary':''}" ${step.locked?'disabled':''} onclick="${action}">${button} ${step.locked?'':icon('arrow')}</button></section>`
+   <button class="${current||step.challenge?'primary':''}" ${step.locked?'disabled':''} onclick="${action}">${button} ${step.locked?'':icon('arrow')}</button></section>`
  }).join('')
 }
 function render(){
@@ -265,6 +266,18 @@ function startMastery(unitIndex){
  const unit=units[unitIndex]
  const step=coursePath(state.done,state.reviews,state.mastery).find(s=>s.assessment&&s.unitId===unit.id)
  if(!step||step.locked)return
+ if(step.challenge){
+  const next=units[unitIndex+1]
+  main.innerHTML=`<section class="panel">
+   <div class="heading"><small>Unit ${unit.number} · Unit check</small><button aria-label="Exit" onclick="render()">${icon('close')}</button></div>
+   <h1>${next?'Skip to Unit '+next.number+'?':'Complete this unit early?'}</h1>
+   <p>Translate two prompts per lesson into Tagalog without hints.</p>
+   <p>Get at least <strong>${challengeMinimum(unit)} of ${step.size*2}</strong> right on your first try, including at least one from every lesson.</p>
+   <p>Passing gives you credit for the remaining lessons and reviews. Your progress is safe if you don’t pass.</p>
+   <button class="primary">Start unit check</button></section>`
+  main.querySelector('.primary').onclick=()=>runSession(challengeRounds(unit),step.name,null,null,'Unit check · No hints',unit)
+  return
+ }
  const total=unit.lessons.length
  runSession(masteryRounds(unit),step.name,missed=>{
   const score=total-missed.size
@@ -316,7 +329,27 @@ function start(index,part){
   state.learned=[...new Set([...known,...vocabulary(items).keys()])]
  })
 }
-function runSession(stages,name,complete,pattern,title){
+function showChallengeResult(unit,errors){
+ const {passed,score,total,missed}=finishChallenge(state,unit,errors)
+ const next=units[unit.number]
+ const topics=[...missed].map(key=>`<li>${grammar[key].title}</li>`).join('')
+ if(passed){
+  state.xp+=10
+  if(!state.days.includes(day()))state.days.push(day())
+  saveProgress()
+  render()
+ }
+ main.innerHTML=`<section class="panel"><small>Unit ${unit.number} · ${score}/${total} on the first try</small>
+  <h1>${passed?'Unit passed!':'Keep practising'}</h1>
+  <p>${passed?(saved?'You earned 10 XP.':'Progress only lasts until reload.'):
+    `You need ${challengeMinimum(unit)} correct and at least one from every lesson. Your lesson progress is unchanged.`}</p>
+  ${topics?`<h3>Practise next</h3><ul>${topics}</ul>`:''}
+  ${passed&&next?`<a class="next-unit" href="#Learn/${next.id}">Continue to Unit ${next.number} · ${next.title} →</a>`:''}
+  <button class="primary" onclick="render()">Back to lessons</button></section>`
+}
+
+function runSession(stages,name,complete,pattern,title,challenge){
+ const errors=[]
  const total=stages.reduce((sum,s)=>sum+(s.activity?1:s.queue?.length||0),0)
  const history=collectHistory(stages)
  const missed=new Set()
@@ -341,6 +374,7 @@ function runSession(stages,name,complete,pattern,title){
   })
  }
  if(!stage){
+ if(challenge)return showChallengeResult(challenge,errors)
  const result=complete(missed)
  if(state.tracking)state.recent=[...new Set([...history,...state.recent])].slice(0,100)
  state.xp+=10
@@ -359,10 +393,10 @@ function runSession(stages,name,complete,pattern,title){
  const input=`<input lang="tl" aria-label="${gap?'Missing word':'Tagalog translation'}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="${gap?'…':'Type in Tagalog'}" required>`
  main.innerHTML=`<section class="panel">
   ${progress()}
-  <p>${label}</p><h1>${words(meaning)}</h1>
+  <p>${label}</p><h1>${challenge?meaning:words(meaning)}</h1>
   <form>
    ${gap?`<div class="sentence" lang="tl">${words(before+word+after,word,input)}</div>`:input}
-   <div class="helpers"><button type="button" id="hint">Hint</button><span role="status"></span></div>
+   ${challenge?'':'<div class="helpers"><button type="button" id="hint">Hint</button><span role="status"></span></div>'}
    <button class="primary" disabled>Check</button>
   </form>
   <div id="feedback" aria-live="polite"></div>
@@ -373,7 +407,7 @@ function runSession(stages,name,complete,pattern,title){
  const hint=form.querySelector('#hint')
  const clue=form.querySelector('span')
  field.oninput=()=>{check.disabled=!normalize(field.value)}
- hint.onclick=()=>{
+ if(hint)hint.onclick=()=>{
   clue.textContent=target.replace(/(\p{L})\p{L}*/gu,(_,first)=>first+'…')
   hint.textContent='Show answer'
   hint.onclick=()=>{
@@ -399,7 +433,9 @@ function runSession(stages,name,complete,pattern,title){
   const match=matchAnswer(answer,accepted)
   const typo=match?.edits.size>0
   const retry=!match||item.revealed
-  if(!item.retrying){
+  if(!item.retrying && challenge){
+   if(retry)errors.push(item.concept)
+  }else if(!item.retrying){
    if(!gap&&item.concept){
     if(retry)missed.add(item.concept)
     if(state.tracking)scheduleConcept(state.concepts,item.concept,!retry)
@@ -411,7 +447,7 @@ function runSession(stages,name,complete,pattern,title){
   item.revealed=false
   field.disabled=true
   check.remove()
-  form.querySelector('.helpers').remove()
+  form.querySelector('.helpers')?.remove()
   main.querySelector('progress').value=correct
   const feedback=main.querySelector('#feedback')
   const message=!match?'Correct answer':retry?'Good! Now try it without the answer.':typo?'Accepted! Check the spelling.':'Tama! Correct.'

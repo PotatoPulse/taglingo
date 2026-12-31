@@ -517,3 +517,40 @@ test('origin questions accept optional ba with and without a name',()=>{
     assert.equal(context.matchAnswer('Taga-saan ba ka'+name,accepted),null)
   }
 })
+
+test('early checks cover every objective twice with distinct translations',()=>{
+  for(const unit of units){
+    for(let i=0;i<20;i++){
+      const stages=context.challengeRounds(unit)
+      uniquePlan(stages)
+      assert.equal(stages.length,unit.lessons.length*2)
+      for(const lesson of unit.lessons){
+        assert.equal(stages.filter(s=>!s.gap&&s.queue[0].concept===lesson.concept).length,2)
+      }
+    }
+  }
+})
+
+test('testing out preserves partial progress on failure and unlocks one unit at a time',()=>{
+  let progress=loadProgress({courseVersion:5,parts:{hello:2},tracking:false})
+  const path=()=>context.coursePath(progress.done,progress.reviews,progress.mastery)
+  for(const [index,unit] of units.entries()){
+    const check=()=>path().find(s=>s.unitId===unit.id&&s.assessment)
+    assert.ok(check().challenge&&!check().locked)
+    assert.ok(path().filter(s=>s.assessment&&s.unitId!==unit.id&&!progress.mastery[s.unitId]).every(s=>s.locked))
+    const allowed=index===0?2:1
+    const keys=unit.lessons.map(l=>l.concept)
+    const snapshot=JSON.stringify(progress)
+    for(const errors of [keys.slice(0,allowed+1),[keys[0],keys[0]]]){
+      assert.equal(context.finishChallenge(progress,unit,errors).passed,false)
+      assert.equal(JSON.stringify(progress),snapshot)
+    }
+    assert.ok(context.finishChallenge(progress,unit,keys.slice(0,allowed)).passed)
+    progress=loadProgress(JSON.parse(JSON.stringify(progress)))
+    assert.equal(check().challenge,false)
+    assert.ok(unit.lessons.every(l=>progress.done.includes(l.id)&&!progress.parts[l.id]))
+    assert.ok(unit.lessons.flatMap(l=>l.newSenses).every(key=>progress.learned.includes(key)))
+    assert.ok(path().filter(s=>s.unitId===unit.id&&s.end).every(s=>progress.reviews.includes(s.id)&&!s.locked))
+    if(units[index+1])assert.equal(path().find(s=>s.unitId===units[index+1].id).locked,false)
+  }
+})

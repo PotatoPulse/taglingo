@@ -24,7 +24,7 @@ The 32 lessons have 202 core records and 1,042 additional candidates. Each lesso
 
 Each part is one session. Reserve sentences within that session. Core examples can return across parts as support decreases. Rotate extra examples and keep both primary grammar examples in the final part. Standalone vocabulary is appropriate when the learner has too few words for sentences.
 
-Only the third part marks the lesson complete for prerequisites, scheduled reviews and unit checks. Save partial progress independently of weak-word tracking. Preserve completed lessons from earlier saves and allow any part to be replayed.
+On the regular path, the third part marks the lesson complete for prerequisites, scheduled reviews and unit checks. Save partial progress independently of weak-word tracking. Preserve completed lessons from earlier saves and allow any part to be replayed.
 
 Use the [unit blueprint](BLUEPRINT.md) to plan progression. Use this guide to decide how learners practise it. The rules below are design targets. The release checks at the end describe what is enforced today.
 
@@ -61,7 +61,8 @@ Start with hand-authored examples. For productive frames, expand only curated co
 | Regular lesson | Mix older vocabulary and grammar into the new topic. Keep fixed teaching targets, vary the examples. |
 | Review after three lessons | Exactly 12 distinct scored prompts. Keep nine word targets and three full translations. Up to six slots prioritize weak or due material. Reserve two full translations from the current unit and one earlier when available. |
 | Mixed practice | Prioritize due items, then sample earlier lessons. Use different sentences for blanks and full translations. |
-| Unit assessment | One full translation per objective. Prefer reserved examples using familiar words in a fresh combination. Score the first attempt and keep retries. |
+| Early unit check | Two distinct full translations per objective without hints. Require 90% first-try accuracy and at least one correct per objective. Passing credits remaining lessons and reviews. |
+| Regular unit assessment | One full translation per objective. Prefer reserved examples using familiar words in a fresh combination. Score the first attempt and keep retries. |
 
 Rank by weakness, time due and time since last exposure. Track word senses separately where needed, such as *mahal* for love versus price. Credit only what was tested. A blank for *libro* does not establish mastery of every word in the sentence. When tracking is off, use curriculum coverage and random selection with session-only history. Exact sentences may return across sessions, especially for review, after other eligible examples have had priority.
 

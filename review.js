@@ -24,10 +24,11 @@ function coursePath(done, reviews=[], mastery={}) {
         })
       }
     })
+    const ready=unit.lessons.every(l=>done.includes(l.id)) && reviewIds.every(id=>reviews.includes(id))
     path.push({
       id:'mastery-'+unit.id, unitId:unit.id, assessment:true,
       name:'Unit check', emoji:'🏆', color:'#fff0cb', size:unit.lessons.length,
-      locked:!unit.lessons.every(l=>done.includes(l.id)) || !reviewIds.every(id=>reviews.includes(id))
+      locked:!!blocked, challenge:!blocked && !ready
     })
     offset+=unit.lessons.length
   }
@@ -180,4 +181,49 @@ function scheduleConcept(concepts,key,passed,today=studyDay()){
   if(passed && last?.due>today)return
   const level=passed?Math.min((last?.level??-1)+1,intervals.length-1):-1
   concepts[key]={level,due:today+(intervals[level]||1)}
+}
+
+// Pair each assessment prompt with a different example from the same lesson.
+function challengeRounds(unit){
+  const first=masteryRounds(unit)
+  const reserve=reservation()
+  for(const stage of first)reserve.take(stage.queue[0])
+  const second=first.map(stage=>{
+    const original=stage.queue[0]
+    const lesson=lessonById.get(original.lessonId)
+    const candidates=shuffle(catalog.filter(item=>item.lessonId===lesson.id &&
+      !item.assessment && reserve.available(item) &&
+      (lesson.examples.includes(item.pair[0]) || item.keys.some(key=>lesson.newSenses.includes(key)))))
+    const item=candidates.find(i=>i.tokens.length>1 && i.family!==original.family) ||
+      candidates.find(i=>i.tokens.length>1) || candidates[0]
+    if(!item)throw Error('Missing second assessment example for '+lesson.id)
+    reserve.take(item)
+    return asPrompt({...item,concept:lesson.concept})
+  })
+  return [...first,...second]
+}
+
+function challengeMinimum(unit){
+  return Math.ceil(unit.lessons.length*2*0.9)
+}
+
+function finishChallenge(progress,unit,errors){
+  const total=unit.lessons.length*2
+  const score=total-errors.length
+  const missed=new Set(errors)
+  const passed=score>=challengeMinimum(unit) && missed.size===errors.length
+  if(passed){
+    const steps=coursePath(progress.done,progress.reviews,progress.mastery).filter(s=>s.unitId===unit.id)
+    if(!steps.find(s=>s.assessment).challenge)throw Error('Unit challenge unavailable')
+    for(const step of steps){
+      if(step.assessment)continue
+      const completed=step.end?progress.reviews:progress.done
+      if(!completed.includes(step.id))completed.push(step.id)
+      delete progress.parts[step.id]
+    }
+    const keys=vocabulary(unit.lessons.flatMap(lessonItems)).keys()
+    progress.learned=[...new Set([...progress.learned,...keys])]
+    progress.mastery[unit.id]={score,total,skipped:true}
+  }
+  return {passed,score,total,missed}
 }
