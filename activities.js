@@ -113,6 +113,7 @@ function showActivity(stage, progress, finish) {
   }
   draw()
   check.onclick=()=>{
+    check.remove()
     const answer=order.map(i=>tiles[i]).join(' ')
     const correct=[item.pair[0],...item.alternatives].some(text=>normalize(text)===normalize(answer))
     grade(correct,item.pair[0],item.pair[0])
