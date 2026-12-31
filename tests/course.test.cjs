@@ -482,3 +482,20 @@ test('replays preserve old completions and partial lessons keep reviews locked',
   context.finishPart(p,c,2)
   assert.equal(locked(),false)
 })
+
+test('sentence builders add two distinct familiar words outside every accepted answer',()=>{
+  const known=new Set()
+  for(const [index,lesson] of lessons.entries()){
+    lesson.newSenses.forEach(key=>known.add(key))
+    const familiar=new Set([...known].map(key=>key.split('|')[0]))
+    const stages=context.planPart(index,1,known)
+    for(const {item,extras} of stages.filter(s=>s.activity==='build')){
+      const answers=[item.pair[0],...item.alternatives].flatMap(t=>context.normalize(t).split(' '))
+      assert.equal(new Set(extras.map(context.normalize)).size,2)
+      for(const word of extras){
+        assert.ok(familiar.has(context.normalize(word)))
+        assert.ok(!answers.includes(context.normalize(word)))
+      }
+    }
+  }
+})

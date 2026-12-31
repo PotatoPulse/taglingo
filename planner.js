@@ -163,6 +163,19 @@ function introduceBefore(plan,entries,pool,seen) {
   }
 }
 
+function buildStage(item,pool){
+  const excluded=new Set([item.pair[0],...item.alternatives].flatMap(text=>normalize(text).split(' ')))
+  const extras=[]
+  for(const {word} of shuffle([...pool.values()])){
+    const key=normalize(word)
+    if(excluded.has(key))continue
+    excluded.add(key)
+    extras.push(word)
+    if(extras.length===2)break
+  }
+  return {activity:'build',item,extras}
+}
+
 function learningPath(raw,known,index,profile={}) {
   const items=raw.map(enrich)
   const plan=[]
@@ -204,10 +217,10 @@ function learningPath(raw,known,index,profile={}) {
   if(options.length===3)plan.push({activity:'english',options,item:shuffle(options)[0]})
   const middle=Math.ceil(remaining.length/2)
   while(remaining.length){
-    if(build&&remaining.length===middle)plan.push({activity:'build',item:build})
+    if(build&&remaining.length===middle)plan.push(buildStage(build,pool))
     if(!vary())append(remaining.shift())
   }
-  if(build&&!middle)plan.push({activity:'build',item:build})
+  if(build&&!middle)plan.push(buildStage(build,pool))
   return plan
 }
 

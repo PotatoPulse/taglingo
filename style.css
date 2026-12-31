@@ -127,3 +127,9 @@ form .primary{margin-top:12px}
 @media(max-width:420px){.hero:not([data-unit="01"]) h1{font-size:23px}}
 
 .back-to-path{margin:18px auto 0;color:#08765e}
+.tiles button{touch-action:none;user-select:none;position:relative;cursor:grab}
+.tiles .dragging{z-index:5;cursor:grabbing;background:#def6eb;box-shadow:0 4px 12px #193b3533}
+.tiles.drop-target{background:#edf9f3}
+.tiles .insert-left::before,.tiles .insert-right::after{content:"";position:absolute;top:3px;bottom:3px;width:3px;border-radius:3px;background:#008967}
+.tiles .insert-left::before{left:-8px}
+.tiles .insert-right::after{right:-8px}

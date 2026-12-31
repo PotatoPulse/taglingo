@@ -22,7 +22,7 @@ function showActivity(stage, progress, finish) {
     recall:'Choose the Tagalog word',
     match:'Match the Tagalog words with their meanings',
     english:'Choose the English translation',
-    build:'Build the Tagalog sentence'
+    build:'Build the Tagalog sentence. Some words are extra.'
   }
   main.innerHTML = `<section class="panel">${progress}<p>${instructions[activity]}</p>
     <div id="task"></div><div id="feedback" aria-live="polite"></div></section>`
@@ -86,30 +86,44 @@ function showActivity(stage, progress, finish) {
     return
   }
   const tokens = item.pair[0].replace(/[!?.]/g,'').split(' ')
-  const tiles = shuffle(tokens)
+  const tiles = shuffle([...tokens,...(stage.extras||[])])
   if (tiles.join(' ')===tokens.join(' ')) tiles.push(tiles.shift())
   const order = []
   task.innerHTML = `<h1>${words(item.meaning)}</h1><div class="tiles composed" aria-label="Your sentence"></div>
     <div class="tiles bank"></div><button class="primary" disabled>Check</button>`
   const check = task.querySelector('.primary')
+  const composed=task.querySelector('.composed')
+  const bank=task.querySelector('.bank')
+  function place(id,area,index){
+    const from=order.indexOf(id)
+    if(from>=0)order.splice(from,1)
+    if(area===composed)order.splice(index,0,id)
+    draw()
+    const focus=area===composed ? composed.children[index] : bank.querySelector('[data-id="'+id+'"]')
+    focus?.focus({preventScroll:true})
+  }
   function draw() {
-    for(const [selector,indices] of [['.composed',order],['.bank',tiles.map((_,i)=>i).filter(i=>!order.includes(i))]]) {
-      const area = task.querySelector(selector)
+    for(const [area,indices] of [[composed,order],[bank,tiles.map((_,i)=>i).filter(i=>!order.includes(i))]]) {
       area.replaceChildren()
       for(const i of indices) {
         const button = document.createElement('button')
         button.lang='tl'
+        button.dataset.id=i
         button.textContent=tiles[i]
         button.onclick=()=>{
-          if(order.includes(i))order.splice(order.indexOf(i),1)
-          else order.push(i)
-          draw()
-          task.querySelector('.bank button,.primary:enabled')?.focus()
+          if(button.isConnected)place(i,area===bank?composed:bank,order.length)
         }
+        if(area===composed)button.onkeydown=event=>{
+          if(!['ArrowLeft','ArrowRight'].includes(event.key))return
+          event.preventDefault()
+          const index=order.indexOf(i)+(event.key==='ArrowLeft'?-1:1)
+          if(index>=0&&index<order.length)place(i,composed,index)
+        }
+        enableTileDrag(button,composed,bank,(target,index)=>place(i,target,index))
         area.append(button)
       }
     }
-    check.disabled=order.length!==tiles.length
+    check.disabled=order.length===0
   }
   draw()
   check.onclick=()=>{
@@ -117,5 +131,67 @@ function showActivity(stage, progress, finish) {
     const answer=order.map(i=>tiles[i]).join(' ')
     const correct=[item.pair[0],...item.alternatives].some(text=>normalize(text)===normalize(answer))
     grade(correct,item.pair[0],item.pair[0])
+  }
+}
+
+// Keep the source in the layout so wrapping stays stable while dragging.
+function enableTileDrag(button,composed,bank,drop){
+  button.onpointerdown=start=>{
+    if(!start.isPrimary||start.button!==0)return
+    const id=start.pointerId
+    button.setPointerCapture(id)
+    let dragging=false,marker
+    function clear(){
+      marker?.classList.remove('insert-left','insert-right')
+      bank.classList.remove('drop-target')
+      composed.classList.remove('drop-target')
+    }
+    function destination(x,y){
+      clear()
+      for(const area of [composed,bank]){
+        const box=area.getBoundingClientRect()
+        if(x<box.left||x>box.right||y<box.top||y>box.bottom)continue
+        area.classList.add('drop-target')
+        if(area===bank)return {area}
+        // Pick the closest tile edge on the nearest line, excluding the moving tile.
+        let index=0,best=Infinity,side
+        const others=Array.from(area.children).filter(tile=>tile!==button)
+        others.forEach((tile,i)=>{
+          const rect=tile.getBoundingClientRect()
+          const right=x>rect.left+rect.width/2
+          const distance=Math.abs(y-rect.top-rect.height/2)*10000+Math.abs(x-(right?rect.right:rect.left))
+          if(distance>=best)return
+          best=distance
+          marker=tile
+          side=right?'insert-right':'insert-left'
+          index=i+Number(right)
+        })
+        if(others.length)marker.classList.add(side)
+        return {area,index}
+      }
+    }
+    button.onpointermove=event=>{
+      if(event.pointerId!==id)return
+      const dx=event.clientX-start.clientX,dy=event.clientY-start.clientY
+      if(!dragging&&Math.hypot(dx,dy)<6)return
+      dragging=true
+      button.classList.add('dragging')
+      button.style.transform='translate('+dx+'px,'+dy+'px)'
+      destination(event.clientX,event.clientY)
+    }
+    button.onpointerup=button.onlostpointercapture=button.onpointercancel=event=>{
+      if(event.pointerId!==id)return
+      button.onpointermove=button.onpointerup=button.onlostpointercapture=button.onpointercancel=null
+      if(!dragging)return
+      const target=event.type==='pointerup'&&destination(event.clientX,event.clientY)
+      clear()
+      button.classList.remove('dragging')
+      button.style.transform=''
+      // A drop outside the two areas must not turn into a tap.
+      button.addEventListener('click',suppress,{once:true,capture:true})
+      function suppress(e){e.stopImmediatePropagation()}
+      setTimeout(()=>button.removeEventListener('click',suppress,true),0)
+      if(target)drop(target.area,target.index)
+    }
   }
 }

@@ -2,3 +2,6 @@
 .DS_Store
 .env*
 node_modules/
+
+/taglingo-site.zip
+/tests/feedback.js
