@@ -123,7 +123,7 @@ Paalam, Ana!|Goodbye, Ana!
 `,['how-are-you'])
 plain('origins','origin',`
 Ano ang bansa mo?|What is your country?
-Taga-saan ka, Ana?|Where are you from, Ana?
+Taga-saan ka, Ana?|Where are you from, Ana?|Taga-saan ka ba, Ana?
 Taga-Maynila ka ba, Ana?|Are you from Manila, Ana?
 Oo, taga-Maynila ako.|Yes, I’m from Manila.
 Lungsod ba ang Maynila?|Is Manila a city?

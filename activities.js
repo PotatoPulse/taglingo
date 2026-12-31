@@ -85,8 +85,8 @@ function showActivity(stage, progress, finish) {
     })
     return
   }
-  const tokens = item.pair[0].replace(/[!?.]/g,'').split(' ')
-  const tiles = shuffle([...tokens,...(stage.extras||[])])
+  const tokens = item.pair[0].replace(/[!?,.]/g,'').split(' ')
+  const tiles = shuffle([...tokens,...(stage.optional||[]),...(stage.extras||[])])
   if (tiles.join(' ')===tokens.join(' ')) tiles.push(tiles.shift())
   const order = []
   task.innerHTML = `<h1>${words(item.meaning)}</h1><div class="tiles composed" aria-label="Your sentence"></div>

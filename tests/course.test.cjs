@@ -499,3 +499,21 @@ test('sentence builders add two distinct familiar words outside every accepted a
     }
   }
 })
+
+test('origin questions accept optional ba with and without a name',()=>{
+  const items=vm.runInContext("catalog.filter(i=>i.lessonId==='origins')",context)
+  const pool=vocabulary(lessons.slice(0,6).flatMap(lessonItems))
+  for(const name of ['',', Ana']){
+    const item=items.find(i=>i.pair[0]==='Taga-saan ka'+name+'?')
+    const accepted=[item.pair[0],...item.alternatives]
+    const stage=context.buildStage(item,pool)
+    assert.ok(stage.optional.includes('ba'))
+    assert.ok(!stage.extras.map(context.normalize).includes('ba'))
+    for(const particle of ['',' ba']){
+      const answer='Taga-saan ka'+particle+name
+      assert.equal(context.matchAnswer(answer,accepted).edits.size,0)
+      assert.ok(accepted.some(text=>context.normalize(text)===context.normalize(answer)))
+    }
+    assert.equal(context.matchAnswer('Taga-saan ba ka'+name,accepted),null)
+  }
+})

@@ -173,7 +173,15 @@ function buildStage(item,pool){
     extras.push(word)
     if(extras.length===2)break
   }
-  return {activity:'build',item,extras}
+  // Offer ba only when an authored answer explicitly permits inserting it.
+  const optionalBa=item.alternatives.some(text=>{
+    const variant=normalize(text).split(' ')
+    const index=variant.indexOf('ba')
+    if(index<0)return false
+    variant.splice(index,1)
+    return variant.join(' ')===normalize(item.pair[0])
+  }) && [...pool.values()].some(entry=>normalize(entry.word)==='ba')
+  return {activity:'build',item,extras,optional:optionalBa?['ba']:[]}
 }
 
 function learningPath(raw,known,index,profile={}) {

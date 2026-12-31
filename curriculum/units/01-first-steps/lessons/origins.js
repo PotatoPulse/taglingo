@@ -15,7 +15,7 @@ registerLesson({
         "ka",
         "taga-"
       ],
-      "alternatives": [],
+      "alternatives": ["Taga-saan ka ba?"],
       "tagalogHints": [
         "from",
         "where",
